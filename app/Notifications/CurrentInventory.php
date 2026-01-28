@@ -40,12 +40,35 @@ class CurrentInventory extends Notification
      */
     public function toMail()
     {
+        //assigned to user
+        $userAssets = $this->user->assets;
+        $userAccessories = $this->user->accessories;
+        $userLicenses = $this->user->licenses;
+
+        //assigned through assets to user
+        $assetsAssets = $userAssets->flatMap(fn ($asset) => $asset->assignedAssets);
+        $assetsAccessories = $userAssets->flatMap(fn ($asset) => $asset->assignedAccessories->map(fn ($checkout) => $checkout->accessory)->filter());
+        $assetsLicenses = $userAssets->flatMap(fn ($asset) => $asset->licenses);
+        $assetsComponents = $userAssets->flatMap(fn ($asset) => $asset->components);
+
+        $allAssets = $userAssets
+            ->concat($assetsAssets)
+            ->unique()
+            ->values();
+        $allLicenses = $userLicenses
+            ->concat($assetsLicenses)
+            ->values();
+        $allAccessories = $userAccessories
+            ->concat($assetsAccessories)
+            ->values();
+
         $message = (new MailMessage)->markdown('notifications.markdown.user-inventory',
             [
-                'assets'  => $this->user->assets,
-                'accessories'  => $this->user->accessories,
-                'licenses'  => $this->user->licenses,
+                'assets'  => $allAssets,
+                'accessories'  => $allAccessories,
+                'licenses'  => $allLicenses,
                 'consumables'  => $this->user->consumables,
+                'components'  => $assetsComponents,
             ])
             ->subject(trans('mail.inventory_report'))
             ->withSymfonyMessage(function (Email $message) {
